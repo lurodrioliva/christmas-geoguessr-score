@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101a2b">
+<title>Where Is Santa? — Christmas GeoGuessr</title>
+<style>
+:root{color-scheme:dark;--panel:#19263a;--gold:#e8c879;--cream:#fff8e9;--muted:#b9c3d1}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#263752 0,#101a2b 55%);color:var(--cream);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:1000px;margin:auto;padding:28px 18px 48px}.top{text-align:center;margin:0 auto 22px}.eyebrow{color:var(--gold);letter-spacing:.18em;text-transform:uppercase;font-size:.75rem;font-weight:700}.top h1{font-family:Georgia,serif;font-size:clamp(2.2rem,6vw,4rem);line-height:1.05;margin:10px 0;color:var(--cream)}.top p{color:var(--muted);margin:8px auto;max-width:700px}.ornament{color:var(--gold);font-size:1.3rem;letter-spacing:.5em}
+.panel{background:rgba(25,38,58,.96);border:1px solid rgba(232,200,121,.35);border-radius:18px;padding:22px;box-shadow:0 18px 50px #0005;margin-bottom:18px}.sectionhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.sectionhead strong{color:var(--gold)}.sectionhead span,.hint{font-size:.88rem;color:var(--muted)}
+#streetview{height:440px;width:100%;border-radius:13px;overflow:hidden;background:#243650}
+#guessmap{height:430px;width:100%;border-radius:13px;overflow:hidden;background:#dce4ec}
+.hint{margin:10px 2px 0}.status{margin-top:12px;padding:11px 13px;border-radius:9px;background:#101a2b;color:var(--muted);font-size:.9rem}.status.error{color:#ffd2c9;border:1px solid #9c554b}
+.btn{display:inline-block;text-decoration:none;border:0;border-radius:10px;padding:12px 18px;font:700 1rem system-ui;cursor:pointer;background:var(--gold);color:#182235}.btn.secondary{background:#34445d;color:var(--cream);border:1px solid #61718a}.btn:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}.result{display:none;margin-top:18px;padding:20px;border-radius:12px;background:#101a2b;border:1px solid var(--gold);text-align:center}.result.show{display:block}.result h2{font-family:Georgia,serif;color:var(--gold);margin:0 0 8px}.score{font-size:clamp(2.8rem,8vw,4.5rem);font-weight:850;color:var(--gold);line-height:1.1;margin:10px}.scorelabel{color:var(--muted);font-size:.9rem}.stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:15px 0}.stat{background:#19263a;border-radius:10px;padding:10px 16px;min-width:145px}.stat b{display:block;color:var(--gold);font-size:1.2rem}.stat span{font-size:.8rem;color:var(--muted)}.footer{text-align:center;color:#8e9bad;font-size:.8rem;margin-top:20px}
+@media(max-width:600px){main{padding:20px 12px 32px}.panel{padding:14px}.sectionhead{align-items:flex-start;flex-direction:column;gap:2px}#streetview{height:360px}#guessmap{height:350px}.actions{align-items:stretch;flex-direction:column}.actions .btn{width:100%;text-align:center}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div class="ornament">✦ ❄ ✦</div><div class="eyebrow">A little Christmas mystery</div><h1>Where is Santa?</h1><p>Explore the mystery location right here, then place your best guess on the map below. The closer you are, the more points you score!</p><div class="ornament">✦</div></header>
+<section class="panel">
+  <div class="sectionhead"><strong>❄ Round 1 — Explore the mystery location</strong><span>Move freely through Street View</span></div>
+  <div id="streetview" aria-label="Mystery Street View panorama"></div>
+  <p class="hint">Look for clues in the landscape, signs, architecture and surroundings. When you're ready, make your guess below.</p>
+  <div id="streetstatus" class="status">Loading Santa's mystery panorama…</div>
+</section>
+<section class="panel">
+  <div class="sectionhead"><strong>📍 Round 1 — Place your guess</strong><span>Click anywhere on the world map to drop your pin</span></div>
+  <div id="guessmap" aria-label="World map for placing your guess"></div>
+  <p class="hint" id="maphint">No guess yet. Click the map to place your marker. You can move it by clicking elsewhere or dragging the pin.</p>
+  <div id="mapstatus" class="status">Loading the guessing map…</div>
+  <div class="actions"><button class="btn secondary" id="clear" type="button" disabled>Clear pin</button><button class="btn" id="submit" type="button" disabled>Lock in my guess 🎄</button></div>
+  <div class="result" id="result" aria-live="polite">
+    <h2>🎅 Santa's secret location revealed!</h2>
+    <div class="score" id="score">0</div><div class="scorelabel">POINTS</div>
+    <div class="stats"><div class="stat"><b id="distance">—</b><span>Distance from Santa</span></div><div class="stat"><b id="verdict">—</b><span>Your result</span></div></div>
+    <p><strong>Santa was in La Aldea de San Nicolás, Gran Canaria, Canary Islands, Spain.</strong></p>
+    <p class="hint">The map now shows your guess, Santa's actual location, and the distance between them.</p>
+    <div class="actions"><button class="btn" id="reset" type="button">Play again</button></div>
+  </div>
+</section>
+<div class="footer">Made with a little Christmas magic ✨</div>
+</main>
+<script>
+/* Paste your Google Maps API key below. Enable Maps JavaScript API in Google Cloud. */
+const GOOGLE_MAPS_API_KEY = "AIzaSyBVEjF2hdXSpMXGYAyhy2v9LwqTmNaMHcI";
+const TARGET = {lat:27.9952774, lng:-15.8039538};
+const PANORAMA_ID = "tbu2AYqOxkZMAVI--8w6AA";
+let streetView, map, guessMarker, answerMarker, line, guess = null, locked = false;
+const $ = id => document.getElementById(id);
+function setStatus(id,message,error=false){$(id).textContent=message;$(id).classList.toggle('error',error);}
+function initGameMaps(){
+ try{
+  streetView = new google.maps.StreetViewPanorama($('streetview'),{
+   pano:PANORAMA_ID,position:TARGET,pov:{heading:355.54,pitch:0},zoom:0,
+   clickToGo:true,linksControl:true,panControl:true,zoomControl:true,
+   fullscreenControl:true,addressControl:false,showRoadLabels:false,
+   motionTracking:false,motionTrackingControl:false
+  });
+  streetView.addListener('status_changed',()=>{
+   if(streetView.getStatus()==='OK')setStatus('streetstatus','Panorama loaded. Explore freely!');
+   else setStatus('streetstatus','Google could not load this panorama. Check the panorama ID and API configuration.',true);
+  });
+  map = new google.maps.Map($('guessmap'),{
+   center:{lat:20,lng:0},zoom:2,streetViewControl:false,mapTypeControl:false,
+   fullscreenControl:true,gestureHandling:'greedy'
+  });
+  map.addListener('click',e=>{
+   if(locked || !e.latLng)return;
+   guess={lat:e.latLng.lat(),lng:e.latLng.lng()};
+   if(!guessMarker){
+    guessMarker=new google.maps.Marker({map,position:guess,title:'Your guess',draggable:true});
+    guessMarker.addListener('dragend',ev=>{
+     if(!locked && ev.latLng){guess={lat:ev.latLng.lat(),lng:ev.latLng.lng()};updateGuessHint();}
+    });
+   }else guessMarker.setPosition(guess);
+   updateGuessHint();$('submit').disabled=false;$('clear').disabled=false;
+   setStatus('mapstatus','Pin placed! Click elsewhere or drag it to fine-tune your guess.');
+  });
+  setStatus('mapstatus','Map ready. Click anywhere to place your guess.');
+ }catch(err){
+  setStatus('streetstatus','There was a problem loading Street View: '+err.message,true);
+  setStatus('mapstatus','There was a problem loading the map: '+err.message,true);
+ }
+}
+function updateGuessHint(){$('maphint').textContent=`Your pin: ${guess.lat.toFixed(3)}, ${guess.lng.toFixed(3)}. Move it or lock in your guess.`;}
+function haversineKm(a,b){
+ const R=6371,rad=x=>x*Math.PI/180,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);
+ const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+ return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function scoreFor(km){return Math.round(5000*Math.exp(-km/1492.7));}
+$('clear').addEventListener('click',()=>{
+ if(locked)return;guess=null;if(guessMarker){guessMarker.setMap(null);guessMarker=null;}
+ $('submit').disabled=true;$('clear').disabled=true;$('maphint').textContent='Pin cleared. Click the map to place a new guess.';
+ setStatus('mapstatus','Waiting for your guess…');
+});
+$('submit').addEventListener('click',()=>{
+ if(!guess||locked)return;locked=true;const km=haversineKm(guess,TARGET),points=scoreFor(km);
+ guessMarker.setDraggable(false);
+ answerMarker=new google.maps.Marker({map,position:TARGET,title:'Santa was here!',label:{text:'🎅',fontSize:'22px'}});
+ line=new google.maps.Polyline({map,path:[guess,TARGET],geodesic:true,strokeColor:'#c58b32',strokeOpacity:.9,strokeWeight:3});
+ const bounds=new google.maps.LatLngBounds();bounds.extend(guess);bounds.extend(TARGET);map.fitBounds(bounds,70);
+ $('score').textContent=points.toLocaleString('en-US');
+ $('distance').textContent=km<1?Math.round(km*1000)+' m':Math.round(km).toLocaleString('en-US')+' km';
+ $('verdict').textContent=km<25?'Amazing!':km<100?'Very close!':km<500?'Not bad!':km<1500?'Good try!':'Keep exploring!';
+ $('result').classList.add('show');$('submit').disabled=true;$('clear').disabled=true;
+ $('maphint').textContent='Your guess and Santa’s actual location are now shown on the map.';
+ setStatus('mapstatus','Guess locked. Santa’s location has been revealed!');
+ $('result').scrollIntoView({behavior:'smooth',block:'center'});
+});
+$('reset').addEventListener('click',()=>{
+ guess=null;locked=false;if(guessMarker){guessMarker.setMap(null);guessMarker=null;}if(answerMarker){answerMarker.setMap(null);answerMarker=null;}if(line){line.setMap(null);line=null;}
+ $('result').classList.remove('show');$('submit').disabled=true;$('clear').disabled=true;$('maphint').textContent='No guess yet. Click the map to place your marker.';
+ map.setCenter({lat:20,lng:0});map.setZoom(2);setStatus('mapstatus','Map ready. Click anywhere to place your guess.');
+ if(streetView){streetView.setPano(PANORAMA_ID);streetView.setPov({heading:355.54,pitch:0});streetView.setZoom(0);}
+ window.scrollTo({top:0,behavior:'smooth'});
+});
+window.initGameMaps=initGameMaps;
+if(GOOGLE_MAPS_API_KEY && !GOOGLE_MAPS_API_KEY.includes('PASTE_')){
+ const s=document.createElement('script');
+ s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(GOOGLE_MAPS_API_KEY)+'&callback=initGameMaps&v=weekly';
+ s.async=true;s.defer=true;s.onerror=()=>{setStatus('streetstatus','Google Maps failed to load. Check your API key and Maps JavaScript API settings.',true);setStatus('mapstatus','Google Maps failed to load. Check your API key and Maps JavaScript API settings.',true);};
+ document.head.appendChild(s);
+}else{
+ setStatus('streetstatus','Add your Google Maps API key in the HTML file to load Street View.',true);
+ setStatus('mapstatus','Add your Google Maps API key in the HTML file to load the guessing map.',true);
+}
+</script>
+</body></html>
